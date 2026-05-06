@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>记账本</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", sans-serif; background: #f5f5f5; color: #333; min-height: 100vh; }
+.container { max-width: 480px; margin: 0 auto; padding: 16px; }
+.header { padding: 24px 0 8px; text-align: center; }
+.header h1 { font-size: 22px; font-weight: 600; }
+
+/* 余额卡片 */
+.balance-card { background: linear-gradient(135deg, #4f46e5, #7c3aed); border-radius: 16px; padding: 24px; color: #fff; margin-bottom: 16px; }
+.balance-label { font-size: 13px; opacity: 0.8; margin-bottom: 4px; }
+.balance-amount { font-size: 36px; font-weight: 700; }
+.balance-row { display: flex; gap: 24px; margin-top: 16px; padding-top: 16px; border-top: 1px solid rgba(255,255,255,0.2); }
+.balance-item .label { font-size: 12px; opacity: 0.7; }
+.balance-item .value { font-size: 17px; font-weight: 600; margin-top: 2px; }
+
+/* 记账按钮 */
+.btn-add { width: 100%; padding: 14px; background: #4f46e5; color: #fff; border: none; border-radius: 12px; font-size: 16px; font-weight: 600; cursor: pointer; margin-bottom: 16px; transition: background 0.2s; }
+.btn-add:hover { background: #4338ca; }
+
+/* 弹窗 */
+.overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 100; justify-content: center; align-items: flex-end; }
+.overlay.show { display: flex; }
+.modal { background: #fff; width: 100%; max-width: 480px; border-radius: 20px 20px 0 0; padding: 24px 16px 32px; animation: slideUp 0.25s ease; }
+@keyframes slideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
+.modal h2 { font-size: 18px; margin-bottom: 20px; }
+
+.type-toggle { display: flex; background: #f1f5f9; border-radius: 10px; padding: 4px; margin-bottom: 16px; }
+.type-btn { flex: 1; padding: 10px; border: none; background: none; border-radius: 8px; font-size: 15px; cursor: pointer; transition: 0.2s; }
+.type-btn.active { background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,0.1); font-weight: 600; }
+.type-btn.expense.active { color: #e53e3e; }
+.type-btn.income.active { color: #38a169; }
+
+/* 分类选择 */
+.categories { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 16px; }
+.cat-item { padding: 10px 4px; border: 2px solid #e2e8f0; border-radius: 10px; text-align: center; cursor: pointer; font-size: 13px; transition: 0.2s; }
+.cat-item.selected { border-color: #4f46e5; background: #eef2ff; }
+.cat-icon { font-size: 22px; display: block; margin-bottom: 4px; }
+
+.form-group { margin-bottom: 14px; }
+.form-group label { display: block; font-size: 13px; color: #64748b; margin-bottom: 6px; }
+.form-group input, .form-group textarea { width: 100%; padding: 12px; border: 1px solid #e2e8f0; border-radius: 10px; font-size: 15px; outline: none; transition: border 0.2s; font-family: inherit; }
+.form-group input:focus, .form-group textarea:focus { border-color: #4f46e5; }
+.form-group textarea { resize: none; height: 60px; }
+.form-row { display: flex; gap: 10px; }
+.form-row .form-group { flex: 1; }
+
+.btn-submit { width: 100%; padding: 14px; border: none; border-radius: 12px; font-size: 16px; font-weight: 600; cursor: pointer; color: #fff; transition: 0.2s; }
+.btn-submit.expense { background: #e53e3e; }
+.btn-submit.income { background: #38a169; }
+.btn-submit.expense:hover { background: #c53030; }
+.btn-submit.income:hover { background: #2f855a; }
+
+/* 月选择器 */
+.month-bar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; background: #fff; border-radius: 12px; padding: 12px 16px; }
+.month-bar button { background: none; border: none; font-size: 18px; cursor: pointer; padding: 4px 8px; color: #4f46e5; }
+.month-title { font-size: 15px; font-weight: 600; }
+
+/* 账单列表 */
+.bill-list { display: flex; flex-direction: column; gap: 6px; }
+.bill-day-header { font-size: 13px; color: #94a3b8; padding: 8px 0 4px; }
+.bill-item { background: #fff; border-radius: 12px; padding: 14px; display: flex; align-items: center; gap: 12px; cursor: pointer; }
+.bill-icon { width: 40px; height: 40px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 20px; flex-shrink: 0; }
+.bill-icon.expense { background: #fef2f2; }
+.bill-icon.income { background: #f0fdf4; }
+.bill-info { flex: 1; min-width: 0; }
+.bill-cat { font-size: 15px; font-weight: 500; }
+.bill-note { font-size: 12px; color: #94a3b8; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bill-amount { font-size: 17px; font-weight: 600; }
+.bill-amount.expense { color: #e53e3e; }
+.bill-amount.income { color: #38a169; }
+
+.empty-tip { text-align: center; padding: 48px 0; color: #94a3b8; font-size: 14px; }
+
+/* 删除确认 */
+.confirm-overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 200; justify-content: center; align-items: center; }
+.confirm-overlay.show { display: flex; }
+.confirm-box { background: #fff; border-radius: 16px; padding: 24px; margin: 0 32px; text-align: center; max-width: 320px; }
+.confirm-box p { margin-bottom: 20px; font-size: 15px; }
+.confirm-actions { display: flex; gap: 10px; }
+.confirm-actions button { flex: 1; padding: 12px; border: none; border-radius: 10px; font-size: 15px; cursor: pointer; }
+.btn-cancel { background: #f1f5f9; }
+.btn-delete { background: #e53e3e; color: #fff; }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <div class="header"><h1>💰 记账本</h1></div>
+
+  <!-- 余额卡片 -->
+  <div class="balance-card">
+    <div class="balance-label">本月结余</div>
+    <div class="balance-amount" id="balance">¥0.00</div>
+    <div class="balance-row">
+      <div class="balance-item">
+        <div class="label">收入</div>
+        <div class="value" id="monthIncome" style="color:#86efac">¥0.00</div>
+      </div>
+      <div class="balance-item">
+        <div class="label">支出</div>
+        <div class="value" id="monthExpense" style="color:#fca5a5">¥0.00</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 记一笔按钮 -->
+  <button class="btn-add" onclick="openModal()">+ 记一笔</button>
+
+  <!-- 月选择器 -->
+  <div class="month-bar">
+    <button onclick="changeMonth(-1)">◀</button>
+    <span class="month-title" id="monthTitle"></span>
+    <button onclick="changeMonth(1)">▶</button>
+  </div>
+
+  <!-- 账单列表 -->
+  <div class="bill-list" id="billList"></div>
+</div>
+
+<!-- 记账弹窗 -->
+<div class="overlay" id="overlay">
+  <div class="modal">
+    <h2>记一笔</h2>
+    <div class="type-toggle">
+      <button class="type-btn expense active" onclick="switchType('expense')">支出</button>
+      <button class="type-btn income" onclick="switchType('income')">收入</button>
+    </div>
+    <div class="categories" id="categories"></div>
+    <div class="form-row">
+      <div class="form-group">
+        <label>金额</label>
+        <input type="number" id="amount" placeholder="0.00" step="0.01" min="0">
+      </div>
+      <div class="form-group">
+        <label>日期</label>
+        <input type="date" id="date">
+      </div>
+    </div>
+    <div class="form-group">
+      <label>备注（可选）</label>
+      <textarea id="note" placeholder="写点什么..."></textarea>
+    </div>
+    <button class="btn-submit expense" id="btnSubmit" onclick="saveBill()">确认记账</button>
+    <button class="btn-cancel" style="width:100%;margin-top:10px;" onclick="closeModal()">取消</button>
+  </div>
+</div>
+
+<!-- 删除确认 -->
+<div class="confirm-overlay" id="confirmOverlay">
+  <div class="confirm-box">
+    <p>确定要删除这条记录吗？</p>
+    <div class="confirm-actions">
+      <button class="btn-cancel" onclick="closeConfirm()">取消</button>
+      <button class="btn-delete" onclick="confirmDelete()">删除</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// 存储键名
+const STORAGE_KEY = 'jizhang_bills';
+const EDIT_KEY = 'jizhang_editing';
+
+// 预设分类
+const expenseCats = [
+  { icon: '🍜', name: '餐饮' },
+  { icon: '🚗', name: '交通' },
+  { icon: '🛒', name: '购物' },
+  { icon: '🏠', name: '住房' },
+  { icon: '📱', name: '通讯' },
+  { icon: '🎬', name: '娱乐' },
+  { icon: '💊', name: '医疗' },
+  { icon: '📚', name: '学习' },
+  { icon: '👗', name: '服饰' },
+  { icon: '🎁', name: '人情' },
+  { icon: '🐱', name: '宠物' },
+  { icon: '📦', name: '其他' },
+];
+const incomeCats = [
+  { icon: '💼', name: '工资' },
+  { icon: '📈', name: '投资' },
+  { icon: '🧧', name: '红包' },
+  { icon: '🏠', name: '房租' },
+  { icon: '💡', name: '兼职' },
+  { icon: '🎁', name: '礼金' },
+  { icon: '↩️', name: '退款' },
+  { icon: '📦', name: '其他' },
+];
+
+let currentType = 'expense';
+let currentCat = '';
+let currentMonth = ''; // YYYY-MM
+let deleteId = null;
+
+// 初始化
+function init() {
+  const now = new Date();
+  currentMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  document.getElementById('date').value = todayStr();
+  renderMonth();
+  renderCategories();
+  updateBalance();
+}
+
+function todayStr() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+// 获取全部账单
+function getBills() {
+  try { return JSON.parse(localStorage.getItem(STORAGE_KEY)) || []; }
+  catch { return []; }
+}
+
+function saveBills(bills) {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(bills));
+}
+
+// 渲染分类选择
+function renderCategories() {
+  const cats = currentType === 'expense' ? expenseCats : incomeCats;
+  const container = document.getElementById('categories');
+  let html = '';
+  cats.forEach(c => {
+    const sel = c.name === currentCat ? ' selected' : '';
+    html += `<div class="cat-item${sel}" onclick="selectCat('${c.name}', this)"><span class="cat-icon">${c.icon}</span>${c.name}</div>`;
+  });
+  if (!currentCat && cats.length > 0) {
+    currentCat = cats[0].name;
+    // 重新渲染，让第一个选中
+    setTimeout(renderCategories, 0);
+    return;
+  }
+  container.innerHTML = html;
+}
+
+function selectCat(name, el) {
+  currentCat = name;
+  document.querySelectorAll('.cat-item').forEach(i => i.classList.remove('selected'));
+  el.classList.add('selected');
+}
+
+function switchType(type) {
+  currentType = type;
+  document.querySelectorAll('.type-btn').forEach(b => b.classList.remove('active'));
+  document.querySelector(`.type-btn.${type}`).classList.add('active');
+  const btn = document.getElementById('btnSubmit');
+  btn.className = `btn-submit ${type}`;
+  btn.textContent = type === 'expense' ? '确认支出' : '确认收入';
+  currentCat = '';
+  renderCategories();
+}
+
+function openModal(id) {
+  document.getElementById('overlay').classList.add('show');
+  // 如果是编辑模式，填充数据
+  if (id) {
+    const bills = getBills();
+    const bill = bills.find(b => b.id === id);
+    if (bill) {
+      switchType(bill.type);
+      currentCat = bill.category;
+      renderCategories();
+      document.getElementById('amount').value = bill.amount;
+      document.getElementById('date').value = bill.date;
+      document.getElementById('note').value = bill.note || '';
+      localStorage.setItem(EDIT_KEY, JSON.stringify({ editing: true, id }));
+    }
+  }
+}
+
+function closeModal() {
+  document.getElementById('overlay').classList.remove('show');
+  document.getElementById('amount').value = '';
+  document.getElementById('date').value = todayStr();
+  document.getElementById('note').value = '';
+  currentType = 'expense';
+  currentCat = '';
+  switchType('expense');
+  renderCategories();
+  localStorage.removeItem(EDIT_KEY);
+}
+
+function saveBill() {
+  const amountStr = document.getElementById('amount').value;
+  const date = document.getElementById('date').value;
+  const note = document.getElementById('note').value.trim();
+
+  if (!amountStr || parseFloat(amountStr) <= 0) { alert('请输入有效金额'); return; }
+  if (!currentCat) { alert('请选择分类'); return; }
+  if (!date) { alert('请选择日期'); return; }
+
+  const amount = Math.round(parseFloat(amountStr) * 100) / 100;
+  const bills = getBills();
+
+  const editInfo = JSON.parse(localStorage.getItem(EDIT_KEY) || 'null');
+  if (editInfo && editInfo.editing) {
+    // 编辑已有记录
+    const idx = bills.findIndex(b => b.id === editInfo.id);
+    if (idx >= 0) {
+      bills[idx].type = currentType;
+      bills[idx].category = currentCat;
+      bills[idx].amount = amount;
+      bills[idx].date = date;
+      bills[idx].note = note;
+    }
+  } else {
+    // 新增记录
+    bills.push({
+      id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+      type: currentType,
+      category: currentCat,
+      amount,
+      date,
+      note,
+      createdAt: new Date().toISOString(),
+    });
+  }
+
+  saveBills(bills);
+  closeModal();
+  renderList();
+  updateBalance();
+}
+
+function deleteBill(id) {
+  let bills = getBills();
+  bills = bills.filter(b => b.id !== id);
+  saveBills(bills);
+  renderList();
+  updateBalance();
+}
+
+// 确认删除流程
+function askDelete(id) {
+  deleteId = id;
+  document.getElementById('confirmOverlay').classList.add('show');
+}
+
+function closeConfirm() {
+  deleteId = null;
+  document.getElementById('confirmOverlay').classList.remove('show');
+}
+
+function confirmDelete() {
+  if (deleteId) {
+    deleteBill(deleteId);
+    deleteId = null;
+  }
+  document.getElementById('confirmOverlay').classList.remove('show');
+}
+
+function changeMonth(delta) {
+  const [y, m] = currentMonth.split('-').map(Number);
+  const d = new Date(y, m - 1 + delta, 1);
+  currentMonth = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+  renderMonth();
+  renderList();
+  updateBalance();
+}
+
+function renderMonth() {
+  const [y, m] = currentMonth.split('-');
+  document.getElementById('monthTitle').textContent = `${y}年 ${parseInt(m)}月`;
+}
+
+// 获取分类图标
+function getCatIcon(type, name) {
+  const cats = type === 'expense' ? expenseCats : incomeCats;
+  const found = cats.find(c => c.name === name);
+  return found ? found.icon : '📌';
+}
+
+function renderList() {
+  const bills = getBills().filter(b => b.date.startsWith(currentMonth));
+  bills.sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt));
+
+  const container = document.getElementById('billList');
+  if (bills.length === 0) {
+    container.innerHTML = '<div class="empty-tip">这个月还没有记录<br>点击上方按钮记一笔吧 ✍️</div>';
+    return;
+  }
+
+  // 按日期分组
+  let html = '';
+  let lastDate = '';
+  bills.forEach(b => {
+    if (b.date !== lastDate) {
+      const [y, m, d] = b.date.split('-');
+      const weekDay = ['日', '一', '二', '三', '四', '五', '六'][new Date(b.date).getDay()];
+      html += `<div class="bill-day-header">${parseInt(m)}月${parseInt(d)}日 周${weekDay}</div>`;
+      lastDate = b.date;
+    }
+    const icon = getCatIcon(b.type, b.category);
+    const amountClass = b.type === 'expense' ? 'expense' : 'income';
+    const prefix = b.type === 'expense' ? '-' : '+';
+    const note = b.note || b.category;
+    html += `
+      <div class="bill-item" onclick="openModal('${b.id}')">
+        <div class="bill-icon ${b.type}">${icon}</div>
+        <div class="bill-info">
+          <div class="bill-cat">${b.category}</div>
+          <div class="bill-note">${note}</div>
+        </div>
+        <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;">
+          <div class="bill-amount ${amountClass}">${prefix}¥${b.amount.toFixed(2)}</div>
+          <button style="background:none;border:none;font-size:12px;color:#cbd5e1;cursor:pointer;" onclick="event.stopPropagation();askDelete('${b.id}')">删除</button>
+        </div>
+      </div>`;
+  });
+  container.innerHTML = html;
+}
+
+function updateBalance() {
+  const bills = getBills().filter(b => b.date.startsWith(currentMonth));
+  let income = 0, expense = 0;
+  bills.forEach(b => {
+    if (b.type === 'income') income += b.amount;
+    else expense += b.amount;
+  });
+  const balance = income - expense;
+  document.getElementById('balance').textContent = (balance >= 0 ? '¥' : '-¥') + Math.abs(balance).toFixed(2);
+  document.getElementById('monthIncome').textContent = '¥' + income.toFixed(2);
+  document.getElementById('monthExpense').textContent = '¥' + expense.toFixed(2);
+}
+
+// 点击遮罩关闭弹窗
+document.getElementById('overlay').addEventListener('click', function(e) {
+  if (e.target === this) closeModal();
+});
+document.getElementById('confirmOverlay').addEventListener('click', function(e) {
+  if (e.target === this) closeConfirm();
+});
+
+init();
+</script>
+</body>
+</html>
